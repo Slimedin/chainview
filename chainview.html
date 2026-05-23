@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChainView — Crypto Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#0a0a0f;--surface:#12121a;--border:#1e1e2e;--accent:#00ff87;--accent2:#7b61ff;--accent3:#ff6b6b;--text:#e8e8f0;--muted:#6b6b8a;--up:#00e676;--down:#ff5252}
+  body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;padding:20px}
+  #app{max-width:1100px;margin:0 auto}
+  .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+  .logo{font-size:22px;font-weight:800;letter-spacing:-0.5px;color:var(--accent)}
+  .logo span{color:var(--text)}
+  .live-dot{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-family:'Space Mono',monospace}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.8)}}
+  .ticker-bar{display:flex;gap:8px;overflow-x:auto;margin-bottom:20px;scrollbar-width:none;padding-bottom:4px}
+  .ticker-bar::-webkit-scrollbar{display:none}
+  .ticker-pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 16px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:border-color .2s,transform .1s;min-width:130px;flex-shrink:0}
+  .ticker-pill:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .ticker-pill.active{border-color:var(--accent);background:#0f1f18}
+  .tp-name{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--muted);font-family:'Space Mono',monospace}
+  .tp-price{font-size:17px;font-weight:700;color:var(--text);font-family:'Space Mono',monospace}
+  .tp-change{font-size:11px;font-weight:500;font-family:'Space Mono',monospace}
+  .up{color:var(--up)}.down{color:var(--down)}
+  .main{display:grid;grid-template-columns:1fr 300px;gap:16px}
+  @media(max-width:768px){.main{grid-template-columns:1fr}}
+  .chart-section{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+  .chart-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+  .coin-title{font-size:22px;font-weight:800;color:var(--text)}
+  .coin-price-big{font-size:36px;font-weight:800;color:var(--text);font-family:'Space Mono',monospace;line-height:1.1;margin-top:4px}
+  .coin-change-big{font-size:14px;font-weight:500;font-family:'Space Mono',monospace;margin-top:4px}
+  .tf-btns{display:flex;gap:4px}
+  .tf-btn{background:transparent;border:1px solid var(--border);color:var(--muted);font-size:11px;font-family:'Space Mono',monospace;padding:5px 10px;border-radius:6px;cursor:pointer;transition:all .15s}
+  .tf-btn.active,.tf-btn:hover{border-color:var(--accent);color:var(--accent);background:#0f1f18}
+  #priceChart{width:100%;height:240px}
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:16px}
+  @media(max-width:500px){.stats-grid{grid-template-columns:1fr 1fr}}
+  .stat-card{background:var(--bg);border-radius:8px;padding:10px 14px}
+  .stat-label{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:0.5px;text-transform:uppercase;margin-bottom:4px}
+  .stat-val{font-size:14px;font-weight:700;color:var(--text);font-family:'Space Mono',monospace}
+  .side-panel{display:flex;flex-direction:column;gap:12px}
+  .panel-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+  .panel-title{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:12px;font-family:'Space Mono',monospace}
+  .orderbook{display:flex;flex-direction:column;gap:2px}
+  .ob-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-family:'Space Mono',monospace;padding:3px 6px;border-radius:4px;position:relative;overflow:hidden}
+  .ob-row .bar{position:absolute;top:0;bottom:0;right:0;opacity:0.15;border-radius:4px}
+  .ob-ask .bar{background:var(--down)}.ob-bid .bar{background:var(--up)}
+  .ob-price.ask{color:var(--down)}.ob-price.bid{color:var(--up)}
+  .ob-size{color:var(--muted)}
+  .spread-row{text-align:center;font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;padding:4px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin:4px 0}
+  .trades-list{display:flex;flex-direction:column;gap:4px}
+  .trade-row{display:flex;justify-content:space-between;font-size:12px;font-family:'Space Mono',monospace;padding:3px 0;border-bottom:1px solid var(--border)}
+  .trade-row:last-child{border:none}
+  .fear-gauge{text-align:center}
+  .gauge-val{font-size:40px;font-weight:800;font-family:'Space Mono',monospace;margin:8px 0 2px}
+  .gauge-label{font-size:12px;font-weight:700;letter-spacing:1px}
+  .gauge-bar{height:7px;border-radius:4px;margin-top:12px;background:linear-gradient(to right,var(--down),#ff9800,var(--up));position:relative}
+  .gauge-needle{width:12px;height:12px;border-radius:50%;background:white;position:absolute;top:50%;transform:translateY(-50%);transition:left 0.5s ease;box-shadow:0 0 8px rgba(255,255,255,0.6)}
+  .heatmap{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .heat-cell{border-radius:8px;padding:10px 8px;text-align:center;cursor:pointer;transition:transform .1s}
+  .heat-cell:hover{transform:scale(1.04)}
+  .heat-sym{font-size:12px;font-weight:700;font-family:'Space Mono',monospace}
+  .heat-pct{font-size:13px;font-weight:700;font-family:'Space Mono',monospace;margin-top:2px}
+  footer{text-align:center;margin-top:24px;font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;padding-bottom:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="logo">CHAIN<span>VIEW</span></div>
+    <div class="live-dot"><div class="dot"></div> LIVE &nbsp;·&nbsp; <span id="clock">--:--:--</span></div>
+  </div>
+  <div class="ticker-bar" id="tickerBar"></div>
+  <div class="main">
+    <div class="chart-section">
+      <div class="chart-header">
+        <div>
+          <div class="coin-title" id="coinTitle">Bitcoin</div>
+          <div class="coin-price-big" id="bigPrice">$--,---</div>
+          <div class="coin-change-big" id="bigChange">--</div>
+        </div>
+        <div>
+          <div class="tf-btns">
+            <button class="tf-btn active" onclick="setTF('1H')">1H</button>
+            <button class="tf-btn" onclick="setTF('4H')">4H</button>
+            <button class="tf-btn" onclick="setTF('1D')">1D</button>
+            <button class="tf-btn" onclick="setTF('1W')">1W</button>
+          </div>
+        </div>
+      </div>
+      <div style="position:relative;height:240px"><canvas id="priceChart"></canvas></div>
+      <div class="stats-grid" id="statsGrid"></div>
+    </div>
+    <div class="side-panel">
+      <div class="panel-box">
+        <div class="panel-title">Order Book</div>
+        <div class="orderbook" id="orderbook"></div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">Recent Trades</div>
+        <div class="trades-list" id="trades"></div>
+      </div>
+      <div class="panel-box fear-gauge">
+        <div class="panel-title" style="text-align:left">Fear &amp; Greed Index</div>
+        <div class="gauge-val" id="fgVal">--</div>
+        <div class="gauge-label" id="fgLabel" style="color:var(--muted)">--</div>
+        <div class="gauge-bar"><div class="gauge-needle" id="fgNeedle" style="left:50%"></div></div>
+      </div>
+      <div class="panel-box">
+        <div class="panel-title">Market Heatmap</div>
+        <div class="heatmap" id="heatmap"></div>
+      </div>
+    </div>
+  </div>
+  <footer>ChainView &nbsp;·&nbsp; Simulated data for demo purposes &nbsp;·&nbsp; Updates every 2s</footer>
+</div>
+
+<script>
+const COINS={BTC:{name:'Bitcoin',base:67000,vol:800,mc:'$1.32T',supply:'19.7M BTC'},ETH:{name:'Ethereum',base:3400,vol:200,mc:'$408B',supply:'120.2M ETH'},SOL:{name:'Solana',base:172,vol:15,mc:'$79B',supply:'462M SOL'},BNB:{name:'BNB',base:580,vol:20,mc:'$84B',supply:'145M BNB'},XRP:{name:'XRP',base:0.58,vol:0.03,mc:'$32B',supply:'55B XRP'},DOGE:{name:'Dogecoin',base:0.138,vol:0.008,mc:'$20B',supply:'144B DOGE'}};
+
+let prices={},changes={},selected='BTC',chart=null,currentTF='1H';
+let fgIndex=Math.floor(42+Math.random()*20);
+let tradeHistory=[];
+
+function rnd(min,max){return Math.random()*(max-min)+min}
+function fmt(n){if(n>=1000)return'$'+n.toLocaleString('en-US',{maximumFractionDigits:2});return'$'+n.toFixed(n<1?4:2)}
+function fmtPct(n){return(n>=0?'+':'')+n.toFixed(2)+'%'}
+function fmtVol(n){return'$'+(n/1e6).toFixed(0)+'M'}
+
+Object.keys(COINS).forEach(sym=>{
+  const c=COINS[sym];
+  prices[sym]=c.base+rnd(-c.vol*5,c.vol*5);
+  changes[sym]=rnd(-8,8);
+});
+
+function buildChartData(sym,tf){
+  const c=COINS[sym],pts=tf==='1W'?84:tf==='1D'?96:tf==='4H'?96:60;
+  const step=tf==='1W'?3600:tf==='1D'?900:tf==='4H'?150:60;
+  let p=prices[sym]*(1-rnd(0.02,0.08));
+  const data=[],labels=[];
+  for(let i=pts;i>=0;i--){
+    p+=rnd(-c.vol*0.6,c.vol*0.6);
+    if(p<c.base*0.7)p=c.base*0.7;
+    data.push(parseFloat(p.toFixed(4)));
+    const t=new Date(Date.now()-i*step*1000);
+    labels.push(tf==='1W'||tf==='1D'?t.toLocaleDateString('en',{month:'short',day:'numeric'}):t.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'}));
+  }
+  data[data.length-1]=prices[sym];
+  return{data,labels};
+}
+
+function initChart(){
+  const ctx=document.getElementById('priceChart').getContext('2d');
+  const d=buildChartData(selected,currentTF);
+  const isUp=d.data[d.data.length-1]>=d.data[0];
+  const col=isUp?'#00e676':'#ff5252';
+  chart=new Chart(ctx,{
+    type:'line',
+    data:{labels:d.labels,datasets:[{data:d.data,borderColor:col,borderWidth:2,pointRadius:0,tension:0.3,fill:true,backgroundColor:(ctx2=>{const g=ctx2.createLinearGradient(0,0,0,240);g.addColorStop(0,isUp?'rgba(0,230,118,0.2)':'rgba(255,82,82,0.2)');g.addColorStop(1,'rgba(0,0,0,0)');return g;})(ctx)}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:400},plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,backgroundColor:'#1e1e2e',titleColor:'#e8e8f0',bodyColor:'#00ff87',titleFont:{family:'Space Mono',size:11},bodyFont:{family:'Space Mono',size:12},callbacks:{label:i=>' '+fmt(i.raw)}}},scales:{x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#6b6b8a',font:{family:'Space Mono',size:9},maxTicksLimit:8,maxRotation:0}},y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#6b6b8a',font:{family:'Space Mono',size:9},callback:v=>fmt(v)},position:'right'}}}
+  });
+}
+
+function updateChart(){
+  if(!chart)return;
+  const d=buildChartData(selected,currentTF);
+  const isUp=d.data[d.data.length-1]>=d.data[0];
+  const col=isUp?'#00e676':'#ff5252';
+  chart.data.labels=d.labels;
+  chart.data.datasets[0].data=d.data;
+  chart.data.datasets[0].borderColor=col;
+  const ctx=chart.ctx;
+  const g=ctx.createLinearGradient(0,0,0,240);
+  g.addColorStop(0,isUp?'rgba(0,230,118,0.2)':'rgba(255,82,82,0.2)');
+  g.addColorStop(1,'rgba(0,0,0,0)');
+  chart.data.datasets[0].backgroundColor=g;
+  chart.update('none');
+}
+
+function setTF(tf){
+  currentTF=tf;
+  document.querySelectorAll('.tf-btn').forEach(b=>{b.classList.toggle('active',b.textContent===tf)});
+  updateChart();
+}
+
+function renderTicker(){
+  const bar=document.getElementById('tickerBar');
+  bar.innerHTML=Object.keys(COINS).map(sym=>{
+    const p=prices[sym],ch=changes[sym],up=ch>=0;
+    return`<div class="ticker-pill${sym===selected?' active':''}" onclick="selectCoin('${sym}')">
+      <div class="tp-name">${sym}/USDT</div>
+      <div class="tp-price">${fmt(p)}</div>
+      <div class="tp-change ${up?'up':'down'}">${fmtPct(ch)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderMain(){
+  const c=COINS[selected],p=prices[selected],ch=changes[selected],up=ch>=0;
+  document.getElementById('coinTitle').textContent=c.name+' ('+selected+')';
+  document.getElementById('bigPrice').textContent=fmt(p);
+  const el=document.getElementById('bigChange');
+  el.textContent=fmtPct(ch)+' (24h)';
+  el.className='coin-change-big '+(up?'up':'down');
+  const stats=[{l:'Market Cap',v:c.mc},{l:'24H Volume',v:fmtVol(p*rnd(5e5,15e5))},{l:'24H High',v:fmt(p*(1+Math.abs(ch)/100+rnd(0.01,0.04)))},{l:'24H Low',v:fmt(p*(1-Math.abs(ch)/100-rnd(0.01,0.04)))},{l:'Supply',v:c.supply},{l:'Dominance',v:rnd(2,60).toFixed(1)+'%'}];
+  document.getElementById('statsGrid').innerHTML=stats.map(s=>`<div class="stat-card"><div class="stat-label">${s.l}</div><div class="stat-val">${s.v}</div></div>`).join('');
+}
+
+function renderOrderBook(){
+  const p=prices[selected];
+  const asks=[],bids=[];
+  for(let i=5;i>=1;i--){asks.push({price:p+rnd(i*0.5,i*2.5),size:rnd(0.1,8).toFixed(3)})}
+  for(let i=1;i<=5;i++){bids.push({price:p-rnd(i*0.5,i*2.5),size:rnd(0.1,8).toFixed(3)})}
+  const maxS=8;
+  let html=asks.reverse().map(a=>`<div class="ob-row ob-ask"><span class="ob-price ask">${fmt(a.price)}</span><span class="ob-size">${a.size}</span><div class="bar" style="width:${(a.size/maxS*100).toFixed(0)}%"></div></div>`).join('');
+  const sp=(asks[asks.length-1].price-bids[0].price);
+  html+=`<div class="spread-row">Spread: ${sp.toFixed(2)}</div>`;
+  html+=bids.map(b=>`<div class="ob-row ob-bid"><span class="ob-price bid">${fmt(b.price)}</span><span class="ob-size">${b.size}</span><div class="bar" style="width:${(b.size/maxS*100).toFixed(0)}%"></div></div>`).join('');
+  document.getElementById('orderbook').innerHTML=html;
+}
+
+function renderTrades(){
+  const p=prices[selected];
+  for(let i=0;i<3;i++){
+    const up=Math.random()>0.5;
+    tradeHistory.unshift({price:p+rnd(-p*0.001,p*0.001),size:rnd(0.01,2).toFixed(4),up,time:new Date().toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit',second:'2-digit'})});
+  }
+  if(tradeHistory.length>10)tradeHistory=tradeHistory.slice(0,10);
+  document.getElementById('trades').innerHTML=tradeHistory.map(t=>`<div class="trade-row"><span class="${t.up?'up':'down'}">${fmt(t.price)}</span><span style="color:var(--muted)">${t.size}</span><span style="color:var(--muted);font-size:10px">${t.time}</span></div>`).join('');
+}
+
+function renderFearGreed(){
+  fgIndex=Math.max(5,Math.min(95,fgIndex+rnd(-2,2)));
+  const idx=Math.round(fgIndex);
+  let label,color;
+  if(idx<20){label='Extreme Fear';color='var(--down)'}
+  else if(idx<40){label='Fear';color:'#ff9800'}
+  else if(idx<60){label:'Neutral';color:'#ffeb3b'}
+  else if(idx<80){label:'Greed';color:'#8bc34a'}
+  else{label='Extreme Greed';color='var(--up)'}
+  document.getElementById('fgVal').textContent=idx;
+  document.getElementById('fgVal').style.color=color;
+  document.getElementById('fgLabel').textContent=label;
+  document.getElementById('fgLabel').style.color=color;
+  document.getElementById('fgNeedle').style.left=(idx-3)+'%';
+}
+
+function renderHeatmap(){
+  const coins=Object.keys(COINS);
+  document.getElementById('heatmap').innerHTML=coins.map(sym=>{
+    const ch=changes[sym],up=ch>=0;
+    const intensity=Math.min(Math.abs(ch)/10,1);
+    const bg=up?`rgba(0,230,118,${0.15+intensity*0.35})`:`rgba(255,82,82,${0.15+intensity*0.35})`;
+    return`<div class="heat-cell" onclick="selectCoin('${sym}')" style="background:${bg}">
+      <div class="heat-sym" style="color:${up?'var(--up)':'var(--down)'}">${sym}</div>
+      <div class="heat-pct" style="color:${up?'var(--up)':'var(--down)'}">${fmtPct(ch)}</div>
+    </div>`;
+  }).join('');
+}
+
+function selectCoin(sym){
+  selected=sym;
+  tradeHistory=[];
+  renderTicker();
+  renderMain();
+  updateChart();
+  renderOrderBook();
+  renderTrades();
+}
+
+function tick(){
+  Object.keys(COINS).forEach(sym=>{
+    const c=COINS[sym];
+    prices[sym]=Math.max(c.base*0.5,prices[sym]+rnd(-c.vol*0.3,c.vol*0.3));
+    changes[sym]=Math.max(-15,Math.min(15,changes[sym]+rnd(-0.08,0.08)));
+  });
+  renderTicker();renderMain();
+  if(chart){
+    const d=chart.data.datasets[0].data;
+    d.push(prices[selected]);d.shift();
+    const isUp=d[d.length-1]>=d[0];
+    chart.data.datasets[0].borderColor=isUp?'#00e676':'#ff5252';
+    chart.update('none');
+  }
+  renderOrderBook();renderTrades();renderFearGreed();renderHeatmap();
+}
+
+function updateClock(){
+  document.getElementById('clock').textContent=new Date().toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+}
+
+renderTicker();renderMain();renderFearGreed();renderHeatmap();
+window.addEventListener('load',()=>{initChart();renderOrderBook();renderTrades();});
+setInterval(tick,2000);
+setInterval(updateClock,1000);
+updateClock();
+</script>
+</body>
+</html>
